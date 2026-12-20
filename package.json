@@ -1,12 +1,13 @@
 {
   "name": "clip-veil",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "set-version": "node set-version.mjs"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",

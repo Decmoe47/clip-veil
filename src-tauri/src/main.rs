@@ -352,6 +352,15 @@ fn args(list: impl Iterator<Item = String>, cwd: &Path) -> Vec<String> {
         .map(|p| p.to_string_lossy().into_owned())
         .collect()
 }
+#[tauri::command]
+fn open_downloads() -> Res<()> {
+    std::process::Command::new("explorer.exe")
+        .arg("https://github.com/Decmoe47/clip-veil/releases/latest")
+        .spawn()
+        .map(|_| ())
+        .map_err(err)
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .manage(Data::default())
@@ -390,6 +399,7 @@ fn main() {
             import_asset,
             pending,
             shell_menu,
+            open_downloads,
             load_prefs,
             save_prefs,
             settings,
