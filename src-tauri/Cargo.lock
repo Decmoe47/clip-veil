@@ -491,6 +491,7 @@ dependencies = [
  "clipboard-win",
  "image",
  "percent-encoding",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

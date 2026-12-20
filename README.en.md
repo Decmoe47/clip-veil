@@ -1,6 +1,6 @@
 # ClipVeil
 
-[Download the latest release](https://github.com/Decmoe47/ClipVeil/releases/latest) · [简体中文](README.md)
+[Download the latest release](https://github.com/Decmoe47/clip-veil/releases/latest) · [简体中文](README.md)
 
 ClipVeil is a Windows app for redacting and annotating screenshots. Copy a screenshot, press `Ctrl+Alt+V` while ClipVeil is running, cover private details, then press `Ctrl+C` to copy the result. Editing and export happen locally. No upload is needed.
 
@@ -10,7 +10,7 @@ The notice above is fictional. **For real pickup codes, phone numbers and IDs, u
 
 ## Getting started
 
-ClipVeil runs on Windows 10 and 11 x64 with the Microsoft Edge WebView2 Runtime. Run `ClipVeil.exe` for the portable version or use the installer ending in `x64-setup.exe`. Both builds are currently unsigned.
+ClipVeil runs on Windows 10 and 11 x64 with the Microsoft Edge WebView2 Runtime. Run `clip-veil.exe` for the portable version or use the installer ending in `x64-setup.exe`. Both builds are currently unsigned.
 
 1. **Open an image.** Drag it into the window, paste with `Ctrl+V` or browse with `Ctrl+O`. PNG, JPEG, WebP and BMP are supported.
 2. **Redact and annotate.** Press `M` to pick an effect and draw a rectangle, ellipse or freehand mask. Use `A` for arrows, `T` for text and `V` to select, move or resize an object.

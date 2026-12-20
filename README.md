@@ -1,6 +1,6 @@
 # ClipVeil
 
-[下载最新版](https://github.com/Decmoe47/ClipVeil/releases/latest) · [English](README.en.md)
+[下载最新版](https://github.com/Decmoe47/clip-veil/releases/latest) · [English](README.en.md)
 
 ClipVeil 是一款 Windows 截图打码和标注工具。复制一张截图，按 `Ctrl+Alt+V` 打开编辑器，遮住个人信息、画个箭头，再按 `Ctrl+C` 复制成品。整个过程在本机完成，无需上传图片。
 
@@ -10,7 +10,7 @@ ClipVeil 是一款 Windows 截图打码和标注工具。复制一张截图，�
 
 ## 安装与使用
 
-支持 Windows 10 / 11 x64，需要 Microsoft Edge WebView2 运行时。便携版直接运行 `ClipVeil.exe`，安装版运行以 `x64-setup.exe` 结尾的安装包。当前两个版本均未签名。
+支持 Windows 10 / 11 x64，需要 Microsoft Edge WebView2 运行时。便携版直接运行 `clip-veil.exe`，安装版运行以 `x64-setup.exe` 结尾的安装包。当前两个版本均未签名。
 
 1. **打开图片**　把图片拖进窗口，或用 `Ctrl+V` 粘贴、`Ctrl+O` 打开文件。支持 PNG、JPEG、WebP 和 BMP。
 2. **遮挡和标注**　按 `M` 选择遮挡工具，选好效果后拖出矩形、椭圆或自由涂抹。按 `A` 画箭头，按 `T` 添加文字。按 `V` 选中对象后可调整位置和大小。
