@@ -10,9 +10,7 @@
   },
   "app": { "windows": [] },
   "bundle": {
-    "active": true, "targets": ["nsis"],
-    "icon": ["icons/icon.ico"],
-    "windows": { "webviewInstallMode": { "type": "skip" } }
+    "active": false,
+    "icon": ["icons/icon.ico"]
   }
 }
-

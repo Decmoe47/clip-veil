@@ -10,7 +10,7 @@ The notice above is fictional. **For real pickup codes, phone numbers and IDs, u
 
 ## Getting started
 
-ClipVeil runs on Windows 10 and 11 x64 with the Microsoft Edge WebView2 Runtime. Run `clip-veil.exe` for the portable version or use the installer ending in `x64-setup.exe`. Both builds are currently unsigned.
+ClipVeil runs on Windows 10 and 11 x64 with the Microsoft Edge WebView2 Runtime. Download and run `clip-veil-windows-x64.exe` directly. The executable is currently unsigned.
 
 1. **Open an image.** Drag it into the window, paste with `Ctrl+V` or browse with `Ctrl+O`. PNG, JPEG, WebP and BMP are supported.
 2. **Redact and annotate.** Press `M` to pick an effect and draw a rectangle, ellipse or freehand mask. Use `A` for arrows, `T` for text and `V` to select, move or resize an object.
@@ -46,4 +46,4 @@ npm ci
 npm run tauri dev
 ```
 
-Run `npm run tauri build` to package the app. The executable is in `src-tauri/target/release/` and the NSIS installer is in its `bundle/nsis/` subdirectory.
+Run `npm run tauri build` to build the portable app at `src-tauri/target/release/clip-veil.exe`.
