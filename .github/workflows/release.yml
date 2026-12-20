@@ -1,0 +1,72 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    outputs:
+      eligible: ${{ steps.main.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: main
+        name: Check main history and version
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::notice::Tag is outside main. Skipping release."
+            exit 0
+          fi
+          python - <<'PY'
+          import json, os, tomllib
+          version = os.environ["GITHUB_REF_NAME"][1:]
+          for path in ("package.json", "src-tauri/tauri.conf.json"):
+              if json.load(open(path))["version"] != version:
+                  raise SystemExit(f"Version mismatch in {path}")
+          if tomllib.load(open("src-tauri/Cargo.toml", "rb"))["package"]["version"] != version:
+              raise SystemExit("Version mismatch in Cargo.toml")
+          PY
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.eligible == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: rustup default stable
+      - run: npm ci
+      - run: npm run tauri build -- --bundles nsis -- --locked
+      - name: Prepare portable app, installer and checksums
+        run: |
+          $dir = 'src-tauri/target/release'
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          New-Item -ItemType Directory release
+          Copy-Item "$dir/clip-veil.exe" release/ClipVeil.exe
+          Copy-Item "$dir/bundle/nsis/ClipVeil_${version}_x64-setup.exe" release/
+          Get-ChildItem release/*.exe | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          } | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = (Get-ChildItem release -File).FullName
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "ClipVeil $env:GITHUB_REF_NAME" --generate-notes

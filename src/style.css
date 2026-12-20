@@ -1,0 +1,371 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  user-select: none;
+  overflow: hidden;
+}
+main {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  --line: 1px solid var(--colorNeutralStroke2);
+}
+header,
+footer,
+section,
+h4,
+.layer,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+header {
+  padding: 6px 9px;
+  border-bottom: var(--line);
+}
+section {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  gap: 0;
+}
+nav {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 6px;
+  border-right: var(--line);
+}
+article {
+  position: relative;
+  background: var(--colorNeutralBackground4);
+  flex: 1;
+  overflow: hidden;
+}
+#board {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  color: var(--colorNeutralForeground2);
+}
+.empty div {
+  display: flex;
+  gap: 8px;
+}
+aside {
+  width: 264px;
+  border-left: var(--line);
+  display: flex;
+  flex-direction: column;
+}
+h4 {
+  font-size: 13px;
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--colorNeutralBackground2);
+  min-height: 36px;
+  border-bottom: var(--line);
+}
+fieldset {
+  border: 0;
+  padding: 10px 12px;
+  margin: 0;
+  max-height: 62%;
+  overflow: auto;
+  border-bottom: var(--line);
+  min-width: 0;
+}
+fieldset > .fui-Input {
+  width: 100%;
+}
+.row {
+  justify-content: space-between;
+  margin: 6px 0;
+  min-width: 0;
+}
+.row > span:first-child {
+  white-space: nowrap;
+}
+.row .fui-Input,
+.row .fui-Select {
+  width: 132px;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+}
+.grid .row {
+  margin: 5px 0 0;
+}
+.grid .fui-Input {
+  width: 86px;
+}
+input {
+  min-width: 0;
+}
+input[type="color"] {
+  width: 132px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  border: var(--line);
+}
+.layers {
+  overflow: auto;
+  flex: 1;
+}
+.layer {
+  padding: 4px;
+  gap: 6px;
+  border-bottom: var(--line);
+  cursor: pointer;
+}
+.layer:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.layer.selected {
+  background: var(--colorBrandBackground2);
+}
+.thumb,
+.layer img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.grow {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+footer {
+  height: 35px;
+  padding: 0 12px;
+  border-top: var(--line);
+  font-size: 12px;
+}
+footer .fui-Input {
+  width: 78px;
+}
+i {
+  height: 20px;
+  width: 1px;
+  background: var(--colorNeutralStroke2);
+  margin: 0 5px;
+}
+nav i {
+  width: 26px;
+  height: 1px;
+}
+.assets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assets > div {
+  display: flex;
+  align-items: center;
+}
+.assets img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.assets button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.fui-DialogContent > .row {
+  margin: 10px 0;
+}
+.fui-Switch {
+  display: flex !important;
+}
+main {
+  font-family: "Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif;
+}
+header,
+nav,
+footer,
+.imageOps {
+  background: var(--colorNeutralBackground2);
+}
+header .fui-Button,
+.imageOps .fui-Button {
+  min-width: 32px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+header .fui-Button:has(> .fui-Button__icon:only-child),
+.imageOps .fui-Button:has(> .fui-Button__icon:only-child) {
+  padding: 4px;
+}
+nav {
+  overflow-y: auto;
+  gap: 3px;
+  padding: 8px 5px;
+}
+nav .fui-Button {
+  flex-direction: column;
+  min-width: 48px;
+  min-height: 46px;
+  font-size: 12px;
+  line-height: 16px;
+  padding: 3px;
+  gap: 2px;
+  font-weight: 400;
+}
+nav .fui-Button__icon {
+  margin: 0;
+}
+main button.active,
+.segments button[aria-pressed="true"] {
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground1);
+  font-weight: 600;
+}
+main button.active {
+  box-shadow: inset 3px 0 var(--colorBrandStroke1);
+}
+aside {
+  width: 280px;
+}
+.imageOps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: var(--line);
+}
+aside h4 {
+  background: none;
+  border: 0;
+  padding: 8px 12px 4px;
+}
+aside h4 small {
+  font-weight: 400;
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+fieldset {
+  padding: 6px 12px 14px;
+  max-height: 55%;
+}
+fieldset > * + * {
+  margin-top: 10px;
+}
+.segments {
+  display: flex;
+  background: var(--colorNeutralBackground3);
+  padding: 2px;
+  border-radius: 6px;
+}
+.segments button {
+  flex: 1;
+  min-width: 0;
+  height: 27px;
+  font-weight: 400;
+}
+.segments button[aria-pressed="true"] {
+  background: var(--colorNeutralBackground1);
+  box-shadow:
+    var(--shadow2),
+    inset 0 -2px var(--colorBrandStroke1);
+}
+.range {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: auto minmax(0, 1fr) 62px;
+}
+.range .fui-Slider,
+.range .fui-Input {
+  min-width: 0;
+  width: 100%;
+}
+.range input {
+  text-align: right;
+}
+summary {
+  cursor: pointer;
+  color: var(--colorNeutralForeground2);
+  padding-block: 4px;
+}
+details > .fui-Input {
+  width: 100%;
+  margin-top: 5px;
+}
+aside .layers {
+  padding: 4px 6px;
+}
+.layer {
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 3px;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.layer.selected {
+  box-shadow: inset 3px 0 var(--colorBrandStroke1);
+}
+.layer img,
+.thumb {
+  width: 36px;
+  height: 32px;
+  border-radius: 3px;
+  background: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground2);
+}
+.layer button,
+aside h4 button {
+  min-width: 26px;
+  height: 26px;
+  padding: 2px;
+  color: var(--colorNeutralForeground2);
+}
+.layer svg,
+aside h4 svg {
+  width: 17px;
+  height: 17px;
+}
+footer .zoom {
+  width: clamp(90px, 13vw, 200px);
+}
+@media (max-height: 620px), (max-width: 940px) {
+  nav .fui-Button {
+    font-size: 0;
+    line-height: 0;
+    gap: 0;
+    min-height: 34px;
+    min-width: 34px;
+  }
+  nav {
+    padding: 6px;
+  }
+  header {
+    gap: 1px;
+  }
+  header .fui-Button {
+    padding-inline: 5px;
+  }
+}

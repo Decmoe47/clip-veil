@@ -1,0 +1,18 @@
+{
+  "productName": "ClipVeil",
+  "version": "0.1.0",
+  "identifier": "app.clipveil.editor",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev"
+  },
+  "app": { "windows": [] },
+  "bundle": {
+    "active": true, "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "windows": { "webviewInstallMode": { "type": "skip" } }
+  }
+}
+
