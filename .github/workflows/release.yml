@@ -58,8 +58,8 @@ jobs:
           $dir = 'src-tauri/target/release'
           $version = $env:GITHUB_REF_NAME.Substring(1)
           New-Item -ItemType Directory release
-          Copy-Item "$dir/clip-veil.exe" release/ClipVeil.exe
-          Copy-Item "$dir/bundle/nsis/ClipVeil_${version}_x64-setup.exe" release/
+          Copy-Item "$dir/clip-veil.exe" release/clip-veil.exe
+          Copy-Item "$dir/bundle/nsis/ClipVeil_${version}_x64-setup.exe" "release/clip-veil_${version}_x64-setup.exe"
           Get-ChildItem release/*.exe | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($_.Name)"
