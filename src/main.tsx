@@ -58,7 +58,7 @@ import {
   ImageMultiple20Regular,
   ArrowReset20Regular,
 } from "@fluentui/react-icons";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
@@ -112,10 +112,6 @@ const initial = {
   ink: "#e02b30",
   favorites: [] as string[],
   recent: [] as string[],
-};
-const stored: typeof initial = {
-  ...initial,
-  ...JSON.parse(localStorage.getItem("prefs") || "{}"),
 };
 const blank: Doc = { w: 0, h: 0, items: [] };
 type History = { doc: Doc; id: string };
@@ -202,17 +198,20 @@ function Num({
     />
   );
 }
-function App() {
+function App({ stored }: { stored: typeof initial }) {
   const [prefs, pref] = useState(stored),
     zh = prefs.lang === "zh",
     t = (c: string, e: string) => (zh ? c : e);
   function set(p: Partial<typeof initial>) {
     pref((old) => ({ ...old, ...p }));
   }
-  useEffect(
-    () => localStorage.setItem("prefs", JSON.stringify(prefs)),
-    [prefs],
-  );
+  useEffect(() => {
+    if (isTauri()) {
+      invoke("save_prefs", { prefs }).catch((error) => alert(String(error)));
+    } else {
+      localStorage.setItem("prefs", JSON.stringify(prefs));
+    }
+  }, [prefs]);
   const [dark, theme] = useState(
     matchMedia("(prefers-color-scheme: dark)").matches,
   );
@@ -1465,4 +1464,12 @@ function App() {
     </FluentProvider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+async function start() {
+  const saved = isTauri() ? await invoke<typeof initial | null>("load_prefs") : null;
+  const stored = {
+    ...initial,
+    ...(saved ?? JSON.parse(localStorage.getItem("prefs") || "{}")),
+  };
+  createRoot(document.getElementById("root")!).render(<App stored={stored} />);
+}
+start().catch((error) => alert(String(error)));

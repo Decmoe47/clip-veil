@@ -26,14 +26,59 @@ struct State {
     hot: String,
     registered: bool,
     tray: bool,
+    prefs: serde_json::Value,
 }
 type Data = Mutex<State>;
-fn config() -> RegKey {
-    RegKey::predef(HKEY_CURRENT_USER)
-        .create_subkey(r"Software\ClipVeil")
-        .unwrap()
-        .0
+fn config_path(app: &AppHandle) -> Res<PathBuf> {
+    Ok(app
+        .path()
+        .local_data_dir()
+        .map_err(err)?
+        .join("clip-veil")
+        .join("config.json"))
 }
+
+fn load_config(app: &AppHandle) -> Res<serde_json::Value> {
+    match fs::read(config_path(app)?) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(err),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let legacy = RegKey::predef(HKEY_CURRENT_USER)
+                .open_subkey(r"Software\ClipVeil")
+                .ok();
+            Ok(serde_json::json!({
+                "hotkey": legacy.as_ref().and_then(|k| k.get_value::<String, _>("Hotkey").ok()),
+                "tray": legacy.and_then(|k| k.get_value::<u32, _>("Tray").ok()).map(|v| v != 0)
+            }))
+        }
+        Err(e) => Err(err(e)),
+    }
+}
+
+fn save_config(app: &AppHandle, s: &State) -> Res<()> {
+    let path = config_path(app)?;
+    fs::create_dir_all(path.parent().unwrap()).map_err(err)?;
+    let tmp = path.with_extension("tmp");
+    let config = serde_json::json!({"hotkey": s.hot, "tray": s.tray, "prefs": s.prefs});
+    fs::write(&tmp, serde_json::to_vec_pretty(&config).map_err(err)?).map_err(err)?;
+    fs::rename(tmp, path).map_err(err)
+}
+
+#[tauri::command]
+fn load_prefs(app: AppHandle) -> serde_json::Value {
+    app.state::<Data>().lock().unwrap().prefs.clone()
+}
+
+#[tauri::command]
+fn save_prefs(app: AppHandle, prefs: serde_json::Value) -> Res<()> {
+    let data = app.state::<Data>();
+    let mut s = data.lock().unwrap();
+    if s.prefs == prefs {
+        return Ok(());
+    }
+    let old = std::mem::replace(&mut s.prefs, prefs);
+    save_config(&app, &s).inspect_err(|_| s.prefs = old)
+}
+
 fn supported(path: &Path) -> bool {
     matches!(
         path.extension()
@@ -249,9 +294,10 @@ fn settings(app: AppHandle) -> (String, bool, bool, bool) {
 }
 #[tauri::command]
 fn tray_mode(app: AppHandle, value: bool) -> Res<()> {
-    config().set_value("Tray", &(value as u32)).map_err(err)?;
-    app.state::<Data>().lock().unwrap().tray = value;
-    Ok(())
+    let data = app.state::<Data>();
+    let mut s = data.lock().unwrap();
+    let old = std::mem::replace(&mut s.tray, value);
+    save_config(&app, &s).inspect_err(|_| s.tray = old)
 }
 #[tauri::command]
 fn hotkey(app: AppHandle, key: String) -> Res<()> {
@@ -263,14 +309,21 @@ fn hotkey(app: AppHandle, key: String) -> Res<()> {
         return Err("Use modifiers, e.g. Ctrl+Alt+V".into());
     }
     app.global_shortcut().register(key.as_str()).map_err(err)?;
-    if registered {
-        let _ = app.global_shortcut().unregister(old.as_str());
-    }
     let data = app.state::<Data>();
     let mut s = data.lock().unwrap();
     s.hot = key.clone();
+    if let Err(e) = save_config(&app, &s) {
+        s.hot = old;
+        drop(s);
+        let _ = app.global_shortcut().unregister(key.as_str());
+        return Err(e);
+    }
     s.registered = true;
-    config().set_value("Hotkey", &key).map_err(err)
+    drop(s);
+    if registered {
+        let _ = app.global_shortcut().unregister(old.as_str());
+    }
+    Ok(())
 }
 fn show(app: &AppHandle, paths: Vec<String>, target: isize) {
     let existing = app.get_webview_window("main");
@@ -337,20 +390,21 @@ fn main() {
             import_asset,
             pending,
             shell_menu,
+            load_prefs,
+            save_prefs,
             settings,
             tray_mode,
             hotkey
         ])
         .setup(|app| {
-            let cfg = config();
-            let key = cfg
-                .get_value::<String, _>("Hotkey")
-                .unwrap_or_else(|_| "Ctrl+Alt+V".into());
+            let cfg = load_config(app.handle())?;
+            let key = cfg["hotkey"].as_str().unwrap_or("Ctrl+Alt+V").to_owned();
             let registered = app.global_shortcut().register(key.as_str()).is_ok();
             *app.state::<Data>().lock().unwrap() = State {
                 hot: key,
                 registered,
-                tray: cfg.get_value("Tray").unwrap_or(1u32) != 0,
+                tray: cfg["tray"].as_bool().unwrap_or(true),
+                prefs: cfg["prefs"].clone(),
                 ..Default::default()
             };
             let open = MenuItem::with_id(app, "open", "打开 / Open", true, None::<&str>)?;
