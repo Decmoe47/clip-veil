@@ -8,9 +8,9 @@ ClipVeil 是一款 Windows 截图打码和标注工具。复制一张截图，�
 
 图中的取件通知为虚构示例。**处理真实的取件码、手机号或证件号码时，建议用完全不透明的纯色覆盖，并在四周留出余量。** 马赛克和模糊仍可能保留可辨认的细节。
 
-## 安装与使用
+## 下载与使用
 
-支持 Windows 10 / 11 x64，需要 Microsoft Edge WebView2 运行时。便携版直接运行 `clip-veil.exe`，安装版运行以 `x64-setup.exe` 结尾的安装包。当前两个版本均未签名。
+支持 Windows 10 / 11 x64，需要 Microsoft Edge WebView2 运行时。下载 `clip-veil-windows-x64.exe` 后直接运行，无需安装。当前版本未签名。
 
 1. **打开图片**　把图片拖进窗口，或用 `Ctrl+V` 粘贴、`Ctrl+O` 打开文件。支持 PNG、JPEG、WebP 和 BMP。
 2. **遮挡和标注**　按 `M` 选择遮挡工具，选好效果后拖出矩形、椭圆或自由涂抹。按 `A` 画箭头，按 `T` 添加文字。按 `V` 选中对象后可调整位置和大小。
@@ -46,4 +46,4 @@ npm ci
 npm run tauri dev
 ```
 
-运行 `npm run tauri build` 打包。可执行文件位于 `src-tauri/target/release/`，NSIS 安装包位于其下的 `bundle/nsis/`。
+运行 `npm run tauri build` 构建便携版，可执行文件位于 `src-tauri/target/release/clip-veil.exe`。
