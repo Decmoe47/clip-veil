@@ -1,13 +1,18 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useUpdates, version } from "./updates";
 import { createRoot } from "react-dom/client";
 import {
   FluentProvider,
+  createPresenceComponent,
+  motionTokens,
   Slider,
   webDarkTheme,
   webLightTheme,
   Button,
   Tooltip,
-  Select,
+  Dropdown,
+  Option,
+  MenuDivider,
   Input,
   Switch,
   Dialog,
@@ -23,6 +28,15 @@ import {
   MenuItem,
 } from "@fluentui/react-components";
 import {
+  LocalLanguage20Regular,
+  DarkTheme20Regular,
+  Toolbox20Regular,
+  Image20Regular,
+  Keyboard20Regular,
+  Desktop20Regular,
+  Power20Regular,
+  Info20Regular,
+  Open16Regular,
   FolderOpen20Regular,
   ClipboardPaste20Regular,
   Copy20Regular,
@@ -135,6 +149,124 @@ async function decode(data: Blob) {
     URL.revokeObjectURL(img.src);
   }
 }
+const flyoutMotion = {
+  enter: {
+    duration: motionTokens.durationFast,
+    easing: motionTokens.curveDecelerateMax,
+    keyframes: [
+      {
+        opacity: 0,
+        translate:
+          "0 calc(6 * var(--slide-y, var(--fui-positioning-slide-direction-y, -1px)))",
+      },
+      { opacity: 1, translate: "0 0" },
+    ],
+  },
+  exit: {
+    duration: motionTokens.durationFaster,
+    easing: motionTokens.curveAccelerateMin,
+    keyframes: [
+      { opacity: 1, translate: "0 0", pointerEvents: "none" },
+      {
+        opacity: 0,
+        translate:
+          "0 calc(3 * var(--slide-y, var(--fui-positioning-slide-direction-y, -1px)))",
+        pointerEvents: "none",
+      },
+    ],
+  },
+};
+const MenuMotion = createPresenceComponent(flyoutMotion);
+
+function SettingDropdown({
+  label,
+  value,
+  values,
+  change,
+}: {
+  label: string;
+  value: string;
+  values: Record<string, string>;
+  change: (v: string) => void;
+}) {
+  // Dropdown unmounts its portal on blur. Keep it inert until the exit finishes.
+  const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
+  const list = useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (phase === "closed") return;
+    const closing = phase === "closing";
+    const node = list.current;
+    if (!node || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (closing) setPhase("closed");
+      return;
+    }
+    const { keyframes, ...timing } = closing
+      ? flyoutMotion.exit
+      : flyoutMotion.enter;
+    const animation = node.animate(keyframes, { ...timing, fill: "both" });
+    if (closing) animation.onfinish = () => setPhase("closed");
+    return () => {
+      animation.onfinish = null;
+      animation.cancel();
+    };
+  }, [phase]);
+  return (
+    <Dropdown
+      open={phase !== "closed"}
+      onOpenChange={(_, d) => setPhase(d.open ? "open" : "closing")}
+      listbox={{ ref: list, inert: phase === "closing" }}
+      aria-label={label}
+      value={values[value]}
+      selectedOptions={[value]}
+      positioning={{
+        position: "below",
+        align: "start",
+        offset: 4,
+        autoSize: "height",
+        onPositioningEnd: ({ target, detail }) => {
+          if (target instanceof HTMLElement)
+            target.style.setProperty(
+              "--slide-y",
+              detail.placement.startsWith("top") ? "1px" : "-1px",
+            );
+        },
+      }}
+      onOptionSelect={(_, d) => {
+        if (d.optionValue) change(d.optionValue);
+      }}
+    >
+      {Object.entries(values).map(([v, s]) => (
+        <Option key={v} value={v} checkIcon={null}>
+          {s}
+        </Option>
+      ))}
+    </Dropdown>
+  );
+}
+
+function Setting({
+  icon,
+  title,
+  note,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  note?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="setting">
+      {icon}
+      <div>
+        {title}
+        {note && <div className="setting-note">{note}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function Range({
   label,
   value,
@@ -199,6 +331,7 @@ function Num({
   );
 }
 function App({ stored }: { stored: typeof initial }) {
+  const updates = useUpdates();
   const [prefs, pref] = useState(stored),
     zh = prefs.lang === "zh",
     t = (c: string, e: string) => (zh ? c : e);
@@ -220,13 +353,26 @@ function App({ stored }: { stored: typeof initial }) {
     [origin, base] = useState(blank);
   const [tool, useTool] = useState<Tool>(prefs.tool),
     [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
+  // Fluent clears its pointer target on close, before the exit motion finishes.
+  const [menuAnchor, setMenuAnchor] = useState<{
+    getBoundingClientRect: () => DOMRect;
+  }>();
   const [panel, toggle] = useState(true),
-    [modal, dialog] = useState(""),
+    [modal, setModal] = useState(""),
+    [dialogOpen, setDialogOpen] = useState(false),
     [status, msg] = useState(""),
     [space, pan] = useState(false),
     [compare, peek] = useState(false);
+  function dialog(next: string) {
+    // Keep the current surface intact until Fluent finishes its exit animation.
+    if (next) setModal(next);
+    setDialogOpen(!!next);
+  }
   const [paths, choose] = useState<string[]>([]),
     [assets, library] = useState<Asset[]>([]);
+  const [activeHotkey, setActiveHotkey] = useState("");
+  const [hotFeedback, setHotFeedback] = useState("");
+  const [systemError, setSystemError] = useState("");
   const [hot, key] = useState(""),
     [tray, resident] = useState(true),
     [menu, context] = useState(false),
@@ -571,15 +717,23 @@ function App({ stored }: { stored: typeof initial }) {
     invoke<[string, boolean, boolean, boolean]>("settings")
       .then(([k, r, m, ok]) => {
         key(k);
+        if (ok) setActiveHotkey(k);
         resident(r);
         context(m);
-        if (!ok)
+        if (!ok) {
+          setHotFeedback(
+            t(
+              "热键冲突，请更换组合键",
+              "Hotkey unavailable. Choose another shortcut.",
+            ),
+          );
           msg(
             t(
               "热键冲突，请在设置中修改",
               "Hotkey unavailable. Change in Settings.",
             ),
           );
+        }
       })
       .catch(fail);
     startup.isEnabled().then(boot).catch(fail);
@@ -591,10 +745,12 @@ function App({ stored }: { stored: typeof initial }) {
   useEffect(() => {
     function down(e: KeyboardEvent) {
       if (
-        modal ||
+        dialogOpen ||
         (e.target instanceof HTMLInputElement &&
           (e.target.type !== "range" || !e.ctrlKey)) ||
-        e.target instanceof HTMLSelectElement
+        e.defaultPrevented ||
+        (e.target instanceof Element &&
+          e.target.closest('[role="menu"],[role="listbox"]'))
       )
         return;
       const k = e.key.toLowerCase(),
@@ -677,20 +833,16 @@ function App({ stored }: { stored: typeof initial }) {
     );
   }
   function options(
+    icon: React.ReactNode,
     label: string,
     value: string,
     values: Record<string, string>,
     change: (v: string) => void,
   ) {
-    return row(
-      label,
-      <Select size="small" value={value} onChange={(_, d) => change(d.value)}>
-        {Object.entries(values).map(([v, s]) => (
-          <option key={v} value={v}>
-            {s}
-          </option>
-        ))}
-      </Select>,
+    return (
+      <Setting icon={icon} title={label}>
+        <SettingDropdown {...{ label, value, values, change }} />
+      </Setting>
     );
   }
   const kind = item?.kind ?? tool,
@@ -773,6 +925,43 @@ function App({ stored }: { stored: typeof initial }) {
       </div>
     );
   }
+  const fileMenu = (
+    <MenuPopover>
+      <MenuList>
+        <MenuItem
+          icon={<FolderOpen20Regular />}
+          secondaryContent="Ctrl+O"
+          onClick={() => browse()}
+        >
+          {openLabel}
+        </MenuItem>
+        <MenuItem
+          icon={<ClipboardPaste20Regular />}
+          secondaryContent="Ctrl+V"
+          onClick={() => paste()}
+        >
+          {pasteLabel}
+        </MenuItem>
+        <MenuItem
+          icon={<ImageAdd20Regular />}
+          secondaryContent="Ctrl+Shift+V"
+          disabled={empty}
+          onClick={() => paste(true)}
+        >
+          {t("粘贴为贴图", "Paste sticker")}
+        </MenuItem>
+        <MenuDivider />
+        <MenuItem
+          icon={<Save20Regular />}
+          secondaryContent="Ctrl+Shift+S"
+          disabled={empty}
+          onClick={() => exportImage(false, true)}
+        >
+          {t("另存为", "Save as")}
+        </MenuItem>
+      </MenuList>
+    </MenuPopover>
+  );
   return (
     <FluentProvider
       theme={
@@ -783,7 +972,17 @@ function App({ stored }: { stored: typeof initial }) {
     >
       <main>
         <header>
-          <Menu>
+          <Menu
+            surfaceMotion={{
+              children: (_, props) => <MenuMotion {...props} />,
+            }}
+            positioning={{
+              position: "below",
+              align: "start",
+              offset: 4,
+              autoSize: "height",
+            }}
+          >
             <MenuTrigger disableButtonEnhancement>
               <Button
                 appearance="subtle"
@@ -793,25 +992,7 @@ function App({ stored }: { stored: typeof initial }) {
                 {t("文件", "File")}
               </Button>
             </MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItem onClick={() => browse()}>
-                  {openLabel}　Ctrl+O
-                </MenuItem>
-                <MenuItem onClick={() => paste()}>
-                  {pasteLabel}　Ctrl+V
-                </MenuItem>
-                <MenuItem disabled={empty} onClick={() => paste(true)}>
-                  {t("粘贴为贴图", "Paste sticker")}　Ctrl+Shift+V
-                </MenuItem>
-                <MenuItem
-                  disabled={empty}
-                  onClick={() => exportImage(false, true)}
-                >
-                  {t("另存为", "Save as")}　Ctrl+Shift+S
-                </MenuItem>
-              </MenuList>
-            </MenuPopover>
+            {fileMenu}
           </Menu>
           {btn(
             openLabel + " (Ctrl+O)",
@@ -865,17 +1046,31 @@ function App({ stored }: { stored: typeof initial }) {
             false,
             t("保存", "Save"),
           )}
-          <Button
-            appearance="primary"
-            disabled={empty}
-            icon={<Copy20Regular />}
-            title="Ctrl+C"
-            onClick={() => exportImage(true)}
-          >
-            {t("复制结果", "Copy result")}
-          </Button>
+          <Tooltip content="Ctrl+C" relationship="description">
+            <Button
+              appearance="primary"
+              disabled={empty}
+              icon={<Copy20Regular />}
+              onClick={() => exportImage(true)}
+            >
+              {t("复制结果", "Copy result")}
+            </Button>
+          </Tooltip>
           {btn(titles.settings, Settings20Regular, () => dialog("settings"))}
-          {btn(t("面板", "Panel"), PanelRight20Regular, () => toggle(!panel))}
+          {updates.newer && (
+            <Button onClick={() => dialog("settings")}>
+              {t("新版本", "Update")} v{updates.newer}
+            </Button>
+          )}
+          <Tooltip content={t("面板", "Panel")} relationship="label">
+            <Button
+              appearance="subtle"
+              aria-expanded={panel}
+              aria-controls="properties-panel"
+              icon={<PanelRight20Regular />}
+              onClick={() => toggle(!panel)}
+            />
+          </Tooltip>
         </header>
         <section>
           <nav>
@@ -901,45 +1096,94 @@ function App({ stored }: { stored: typeof initial }) {
               empty,
             )}
           </nav>
-          <article>
-            <Board
-              {...{
-                tool,
-                selected: item,
-                view,
-                setView,
-                select,
-                commit,
-                make,
-                space,
-                doc,
-              }}
-              compare={compare ? origin : undefined}
-            />
-            {empty && (
-              <div className="empty">
-                <ImageMultiple20Regular style={{ fontSize: 44 }} />
-                <strong>{t("拖放图片到此处", "Drop an image here")}</strong>
-                <div>
-                  <Button
-                    appearance="primary"
-                    icon={<FolderOpen20Regular />}
-                    onClick={() => browse()}
-                  >
-                    {openLabel}
-                  </Button>
-                  <Button
-                    icon={<ClipboardPaste20Regular />}
-                    onClick={() => paste()}
-                  >
-                    {pasteLabel}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </article>
-          {panel && (
-            <aside>
+          <Menu
+            surfaceMotion={{
+              children: (_, props) => <MenuMotion {...props} />,
+            }}
+            openOnContext
+            positioning={{
+              target: menuAnchor,
+              position: "below",
+              align: "start",
+              offset: 2,
+              autoSize: "height",
+            }}
+          >
+            <MenuTrigger disableButtonEnhancement>
+              <article
+                tabIndex={0}
+                aria-label={t("画布", "Canvas")}
+                onContextMenu={({ clientX, clientY }) =>
+                  setMenuAnchor({
+                    getBoundingClientRect: () => new DOMRect(clientX, clientY),
+                  })
+                }
+                onPointerDownCapture={(e) => {
+                  if (e.button === 2) e.stopPropagation();
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.target !== e.currentTarget ||
+                    !(
+                      e.key === "ContextMenu" ||
+                      (e.shiftKey && e.key === "F10")
+                    )
+                  )
+                    return;
+                  e.preventDefault();
+                  const { left, top, width, height } =
+                    e.currentTarget.getBoundingClientRect();
+                  e.currentTarget.dispatchEvent(
+                    new MouseEvent("contextmenu", {
+                      bubbles: true,
+                      cancelable: true,
+                      clientX: left + width / 2,
+                      clientY: top + height / 2,
+                    }),
+                  );
+                }}
+              >
+                <Board
+                  {...{
+                    tool,
+                    selected: item,
+                    view,
+                    setView,
+                    select,
+                    commit,
+                    make,
+                    space,
+                    doc,
+                  }}
+                  compare={compare ? origin : undefined}
+                />
+                {empty && (
+                  <div className="empty">
+                    <ImageMultiple20Regular style={{ fontSize: 44 }} />
+                    <strong>{t("拖放图片到此处", "Drop an image here")}</strong>
+                    <div>
+                      <Button
+                        appearance="primary"
+                        icon={<FolderOpen20Regular />}
+                        onClick={() => browse()}
+                      >
+                        {openLabel}
+                      </Button>
+                      <Button
+                        icon={<ClipboardPaste20Regular />}
+                        onClick={() => paste()}
+                      >
+                        {pasteLabel}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            </MenuTrigger>
+            {fileMenu}
+          </Menu>
+          <div className="panel-rail" inert={!panel}>
+            <aside id="properties-panel">
               <div className="imageOps">
                 <strong>{t("图像", "Image")}</strong>
                 <div className="grow" />
@@ -1239,13 +1483,14 @@ function App({ stored }: { stored: typeof initial }) {
                         {React.createElement(icons[tools.indexOf(a.kind)])}
                       </span>
                     )}
-                    <span
-                      className="grow"
-                      title={a.name}
-                      style={{ opacity: a.hidden ? 0.55 : 1 }}
-                    >
-                      {a.name}
-                    </span>
+                    <Tooltip content={a.name} relationship="description">
+                      <span
+                        className="grow"
+                        style={{ opacity: a.hidden ? 0.55 : 1 }}
+                      >
+                        {a.name}
+                      </span>
+                    </Tooltip>
                     {btn(
                       a.locked ? t("解锁", "Unlock") : t("锁定", "Lock"),
                       a.locked ? LockClosed20Regular : LockOpen20Regular,
@@ -1255,14 +1500,19 @@ function App({ stored }: { stored: typeof initial }) {
                 ))}
               </div>
             </aside>
-          )}
+          </div>
         </section>
         <footer>
           {empty ? "ClipVeil" : doc.w + " × " + doc.h + " px"}
           <i />
-          <span className="grow" title={status}>
-            {compare ? t("原图", "Original") : status}
-          </span>
+          <Tooltip
+            content={compare ? t("原图", "Original") : status}
+            relationship="description"
+          >
+            <span className="grow">
+              {compare ? t("原图", "Original") : status}
+            </span>
+          </Tooltip>
           {btn(
             t("适应窗口", "Fit") + " (Ctrl+0)",
             FullScreenMaximize20Regular,
@@ -1297,12 +1547,28 @@ function App({ stored }: { stored: typeof initial }) {
         </footer>
       </main>
       <Dialog
-        open={!!modal}
+        open={dialogOpen}
         onOpenChange={(_, d) => {
           if (!d.open) dialog("");
         }}
+        surfaceMotion={{
+          duration: motionTokens.durationNormal,
+          exitDuration: motionTokens.durationFast,
+          easing: motionTokens.curveDecelerateMax,
+          exitEasing: motionTokens.curveAccelerateMin,
+          outScale: 0.97,
+          animateOpacity: true,
+        }}
       >
-        <DialogSurface>
+        <DialogSurface
+          className={modal === "settings" ? "settings" : undefined}
+          backdropMotion={{
+            duration: motionTokens.durationNormal,
+            exitDuration: motionTokens.durationFast,
+            easing: motionTokens.curveDecelerateMax,
+            exitEasing: motionTokens.curveAccelerateMin,
+          }}
+        >
           <DialogBody>
             <DialogTitle>{titles[modal]}</DialogTitle>
             <DialogContent>
@@ -1310,6 +1576,8 @@ function App({ stored }: { stored: typeof initial }) {
                 paths.map((p) => (
                   <Button
                     key={p}
+                    className="file-choice"
+                    appearance="subtle"
                     onClick={() => {
                       dialog("");
                       files([p], asSticker.current, pendingHot.current);
@@ -1351,99 +1619,210 @@ function App({ stored }: { stored: typeof initial }) {
               )}
               {modal === "settings" && (
                 <>
-                  {options(
-                    "Language",
-                    prefs.lang,
-                    { zh: "简体中文", en: "English" },
-                    (lang) => set({ lang }),
-                  )}
-                  {options(
-                    t("主题", "Theme"),
-                    prefs.theme,
-                    {
-                      system: t("跟随系统", "System"),
-                      light: t("浅色", "Light"),
-                      dark: t("深色", "Dark"),
-                    },
-                    (theme) => set({ theme }),
-                  )}
-                  {options(
-                    t("启动工具", "Startup tool"),
-                    prefs.tool,
-                    Object.fromEntries(
-                      tools
-                        .filter((k) => k !== "sticker")
-                        .map((k) => [k, names[k]]),
-                    ),
-                    (tool) => set({ tool: tool as Tool }),
-                  )}
-                  {options(
-                    t("输出格式", "Format"),
-                    prefs.format,
-                    { png: "PNG", jpg: "JPEG", webp: "WebP", bmp: "BMP" },
-                    (format) => set({ format }),
-                  )}
-                  {
-                    <Range
-                      label={t("有损质量", "Quality")}
-                      value={prefs.quality}
-                      min={1}
-                      max={100}
-                      change={(quality) => set({ quality })}
-                    />
-                  }
-                  {row(
-                    t("全局热键", "Hotkey"),
-                    <Input value={hot} onChange={(_, d) => key(d.value)} />,
-                  )}
-                  <Button
-                    onClick={() =>
-                      invoke("hotkey", { key: hot })
-                        .then(() => msg("✓ " + hot))
-                        .catch(fail)
-                    }
-                  >
-                    {t("应用热键", "Apply hotkey")}
-                  </Button>{" "}
-                  <span>{status}</span>
-                  <Switch
-                    label={t(
-                      "热键编辑后复制并自动粘贴",
-                      "Auto-paste after hotkey editing",
+                  <h3>{t("常规", "General")}</h3>
+                  <div className="settings-group">
+                    {options(
+                      <LocalLanguage20Regular />,
+                      t("语言", "Language"),
+                      prefs.lang,
+                      { zh: "简体中文", en: "English" },
+                      (lang) => set({ lang }),
                     )}
-                    checked={prefs.auto}
-                    onChange={(_, d) => set({ auto: d.checked })}
-                  />
-                  <Switch
-                    label={t(
-                      "关闭到托盘（丢弃编辑）",
-                      "Close to tray (discard edits)",
+                    {options(
+                      <DarkTheme20Regular />,
+                      t("主题", "Theme"),
+                      prefs.theme,
+                      {
+                        system: t("跟随系统", "System"),
+                        light: t("浅色", "Light"),
+                        dark: t("深色", "Dark"),
+                      },
+                      (theme) => set({ theme }),
                     )}
-                    checked={tray}
-                    onChange={(_, d) =>
-                      invoke("tray_mode", { value: d.checked })
-                        .then(() => resident(d.checked))
-                        .catch(fail)
-                    }
-                  />
-                  <Switch
-                    label={t("资源管理器传统菜单", "Classic Explorer menu")}
-                    checked={menu}
-                    onChange={(_, d) =>
-                      invoke("shell_menu", { value: d.checked })
-                        .then(() => context(d.checked))
-                        .catch(fail)
-                    }
-                  />
-                  <Switch
-                    label={t("开机自启", "Start at login")}
-                    checked={start}
-                    onChange={(_, d) =>
-                      (d.checked ? startup.enable() : startup.disable())
-                        .then(() => boot(d.checked))
-                        .catch(fail)
-                    }
-                  />
+                    {options(
+                      <Toolbox20Regular />,
+                      t("启动工具", "Startup tool"),
+                      prefs.tool,
+                      Object.fromEntries(
+                        tools
+                          .filter((k) => k !== "sticker")
+                          .map((k) => [k, names[k]]),
+                      ),
+                      (tool) => set({ tool: tool as Tool }),
+                    )}
+                  </div>
+                  <h3>{t("导出", "Export")}</h3>
+                  <div className="settings-group">
+                    {options(
+                      <Image20Regular />,
+                      t("默认格式", "Default format"),
+                      prefs.format,
+                      { png: "PNG", jpg: "JPEG", webp: "WebP", bmp: "BMP" },
+                      (format) => set({ format }),
+                    )}
+                    <div className="setting-child">
+                      <Range
+                        label={t("JPEG / WebP 质量", "JPEG / WebP quality")}
+                        value={prefs.quality}
+                        min={1}
+                        max={100}
+                        change={(quality) => set({ quality })}
+                      />
+                    </div>
+                  </div>
+                  <h3>{t("快捷键", "Shortcuts")}</h3>
+                  <details className="settings-group">
+                    <summary>
+                      <Keyboard20Regular />
+                      {t("全局热键", "Global hotkey")}
+                      <span>{activeHotkey || t("设置热键", "Set hotkey")}</span>
+                      <ChevronDown16Regular />
+                    </summary>
+                    <div className="hot-editor">
+                      <Input
+                        aria-label={t("全局热键", "Global hotkey")}
+                        placeholder="Ctrl+Alt+V"
+                        value={hot}
+                        onChange={(_, d) => {
+                          key(d.value);
+                          setHotFeedback("");
+                        }}
+                      />
+                      <Button
+                        disabled={!hot.trim() || hot === activeHotkey}
+                        onClick={() =>
+                          invoke("hotkey", { key: hot })
+                            .then(() => {
+                              setActiveHotkey(hot);
+                              setHotFeedback(
+                                t("已应用", "Applied") + " · " + hot,
+                              );
+                            })
+                            .catch((e) => setHotFeedback(String(e)))
+                        }
+                      >
+                        {t("应用", "Apply")}
+                      </Button>
+                    </div>
+                    <Setting
+                      icon={<ClipboardPaste20Regular />}
+                      title={t("编辑后自动粘贴", "Auto-paste after editing")}
+                      note={t(
+                        "用热键打开编辑器时，复制后自动粘贴。",
+                        "When opened via hotkey, paste automatically after copying.",
+                      )}
+                    >
+                      <Switch
+                        aria-label={t(
+                          "编辑后自动粘贴",
+                          "Auto-paste after editing",
+                        )}
+                        checked={prefs.auto}
+                        onChange={(_, d) => set({ auto: d.checked })}
+                      />
+                    </Setting>
+                  </details>
+                  <div role="status">{hotFeedback}</div>
+                  <h3>{t("系统集成", "System integration")}</h3>
+                  <div className="settings-group">
+                    <Setting
+                      icon={<Desktop20Regular />}
+                      title={t("关闭到系统托盘", "Close to system tray")}
+                      note={t(
+                        "关闭窗口会丢弃当前编辑。",
+                        "Closing the window discards your edits.",
+                      )}
+                    >
+                      <Switch
+                        aria-label={t("关闭到系统托盘", "Close to system tray")}
+                        checked={tray}
+                        onChange={(_, d) =>
+                          invoke("tray_mode", { value: d.checked })
+                            .then(() => resident(d.checked))
+                            .then(() => setSystemError(""))
+                            .catch((e) => setSystemError(String(e)))
+                        }
+                      />
+                    </Setting>
+                    <Setting
+                      icon={<FolderOpen20Regular />}
+                      title={t(
+                        "资源管理器传统菜单",
+                        "Classic File Explorer menu",
+                      )}
+                    >
+                      <Switch
+                        aria-label={t(
+                          "资源管理器传统菜单",
+                          "Classic File Explorer menu",
+                        )}
+                        checked={menu}
+                        onChange={(_, d) =>
+                          invoke("shell_menu", { value: d.checked })
+                            .then(() => context(d.checked))
+                            .then(() => setSystemError(""))
+                            .catch((e) => setSystemError(String(e)))
+                        }
+                      />
+                    </Setting>
+                    <Setting
+                      icon={<Power20Regular />}
+                      title={t("开机自启", "Start at login")}
+                    >
+                      <Switch
+                        aria-label={t("开机自启", "Start at login")}
+                        checked={start}
+                        onChange={(_, d) =>
+                          (d.checked ? startup.enable() : startup.disable())
+                            .then(() => boot(d.checked))
+                            .then(() => setSystemError(""))
+                            .catch((e) => setSystemError(String(e)))
+                        }
+                      />
+                    </Setting>
+                  </div>
+                  <div role="alert">{systemError}</div>
+                  <h3>{t("关于", "About")}</h3>
+                  <div className="settings-group">
+                    <Setting
+                      icon={<Info20Regular />}
+                      title="ClipVeil"
+                      note={"v" + version}
+                    >
+                      <div className="update-actions">
+                        <Button disabled={updates.busy} onClick={updates.check}>
+                          {updates.busy
+                            ? t("检查中…", "Checking…")
+                            : t("检查更新", "Check for updates")}
+                        </Button>
+                        <Button
+                          appearance="transparent"
+                          icon={<Open16Regular />}
+                          iconPosition="after"
+                          onClick={() =>
+                            invoke("open_downloads").catch((e) =>
+                              setSystemError(String(e)),
+                            )
+                          }
+                        >
+                          {t("下载页", "Downloads")}
+                        </Button>
+                      </div>
+                    </Setting>
+                    <div role="status">
+                      {updates.failed
+                        ? t(
+                            "检查失败，请稍后重试",
+                            "Check failed. Try again later.",
+                          )
+                        : updates.newer
+                          ? t("可下载新版本", "Update available") +
+                            " v" +
+                            updates.newer
+                          : updates.checked &&
+                            t("暂无新版本", "No newer release")}
+                    </div>
+                  </div>
                 </>
               )}
             </DialogContent>
@@ -1465,11 +1844,14 @@ function App({ stored }: { stored: typeof initial }) {
   );
 }
 async function start() {
-  const saved = isTauri() ? await invoke<typeof initial | null>("load_prefs") : null;
+  const saved = isTauri()
+    ? await invoke<typeof initial | null>("load_prefs")
+    : null;
   const stored = {
     ...initial,
     ...(saved ?? JSON.parse(localStorage.getItem("prefs") || "{}")),
   };
+  window.addEventListener("contextmenu", (event) => event.preventDefault());
   createRoot(document.getElementById("root")!).render(<App stored={stored} />);
 }
 start().catch((error) => alert(String(error)));

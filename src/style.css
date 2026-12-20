@@ -1,6 +1,13 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  --motion-state: var(--durationFaster, 100ms);
+  --motion-small: var(--durationFast, 150ms);
+  --motion-panel: var(--durationNormal, 200ms);
+  --motion-enter: var(--curveDecelerateMax, cubic-bezier(.1,.9,.2,1));
+  --motion-exit: var(--curveAccelerateMin, cubic-bezier(.8,0,.78,1));
+}
 body {
   margin: 0;
   user-select: none;
@@ -66,8 +73,24 @@ article {
   display: flex;
   gap: 8px;
 }
+/* Keep the inspector at its final size while the canvas reclaims its space. */
+.panel-rail {
+  --panel-width: 280px;
+  flex: none;
+  width: var(--panel-width);
+  overflow: clip;
+  transition: width var(--motion-panel) var(--motion-enter),
+    opacity var(--motion-small) var(--motion-enter);
+}
+.panel-rail[inert] {
+  width: 0;
+  opacity: 0;
+  transition: width var(--motion-small) var(--motion-exit),
+    opacity var(--motion-state) var(--motion-exit);
+}
 aside {
-  width: 264px;
+  width: var(--panel-width);
+  height: 100%;
   border-left: var(--line);
   display: flex;
   flex-direction: column;
@@ -100,8 +123,7 @@ fieldset > .fui-Input {
 .row > span:first-child {
   white-space: nowrap;
 }
-.row .fui-Input,
-.row .fui-Select {
+.row .fui-Input {
   width: 132px;
   min-width: 0;
 }
@@ -247,9 +269,6 @@ main button.active,
 main button.active {
   box-shadow: inset 3px 0 var(--colorBrandStroke1);
 }
-aside {
-  width: 280px;
-}
 .imageOps {
   display: flex;
   align-items: center;
@@ -368,4 +387,299 @@ footer .zoom {
   header .fui-Button {
     padding-inline: 5px;
   }
+}
+
+.settings.fui-DialogSurface {
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  background: var(--colorNeutralBackground2);
+}
+.settings .fui-DialogContent {
+  container-type: inline-size;
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+}
+.settings h3 {
+  font: var(--fontWeightSemibold) var(--fontSizeBase300) / var(--lineHeightBase300) var(--fontFamilyBase);
+  margin: 20px 0 6px;
+}
+.settings h3:first-child { margin-top: 0; }
+.settings-group {
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  overflow: clip;
+}
+.setting, .settings-group summary, .hot-editor, .update-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.setting, .settings-group summary {
+  padding: 8px 16px;
+  min-height: 52px;
+  color: var(--colorNeutralForeground1);
+}
+.setting > div:first-of-type, .hot-editor .fui-Input {
+  flex: 1;
+  min-width: 0;
+}
+.setting > svg, .settings-group summary svg {
+  flex: none;
+  color: var(--colorNeutralForeground2);
+}
+.setting + .setting, .setting-child, .hot-editor {
+  border-top: 1px solid var(--colorNeutralStroke3);
+}
+.setting .fui-Dropdown { width: 180px; }
+.setting .fui-Switch { margin-right: -8px; }
+.setting-note, .settings [role=status], .settings [role=alert] {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+.settings [role=status]:not(:empty), .settings [role=alert]:not(:empty) {
+  padding: 6px 16px;
+}
+.settings [role=alert] { color: var(--colorPaletteRedForeground1); }
+.settings-group summary:hover { background: var(--colorNeutralBackground1Hover); }
+.settings-group summary:focus-visible { outline-offset: -3px; }
+.settings-group summary span {
+  margin-left: auto;
+  max-width: 50%;
+  color: var(--colorNeutralForeground2);
+}
+.settings-group[open] summary svg:last-child { transform: rotate(180deg); }
+.setting-child, .hot-editor, details.settings-group .setting {
+  background: var(--colorNeutralBackground2);
+  padding: 12px 16px 12px 48px;
+}
+.hot-editor { padding-bottom: 0; }
+.update-actions { gap: 4px; flex-wrap: wrap; }
+@container (max-width: 460px) {
+  .setting { flex-wrap: wrap; }
+  .setting .fui-Dropdown, .update-actions {
+    width: 100%;
+    margin-left: 32px;
+  }
+  .setting-child, .hot-editor, details.settings-group .setting {
+    padding-inline: 12px;
+  }
+  .setting-child .range { grid-template-columns: minmax(0,1fr) 62px; }
+  .setting-child .range > span:first-child { grid-column: 1 / -1; }
+}
+
+/* Shared WebView2 scrollbars. Reserve the track so hover never shifts content. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-corner,
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--colorNeutralForeground2) 58%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: var(--colorNeutralForeground2);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--colorNeutralForeground1);
+}
+
+.fui-DialogSurface.fui-DialogSurface {
+  --edge: clamp(16px, 4vh, 36px);
+  max-height: calc(100dvh - 2 * var(--edge));
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+  box-shadow: 0 16px 32px rgb(0 0 0 / 20%), 0 2px 8px rgb(0 0 0 / 12%);
+}
+.fui-DialogSurface .fui-DialogBody {
+  max-height: calc(100dvh - 2 * var(--edge) - 50px);
+  min-width: 0;
+}
+.fui-DialogSurface .fui-DialogContent {
+  min-height: 0;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+.fui-DialogContent .file-choice {
+  justify-content: start;
+  text-align: start;
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.setting .fui-Dropdown {
+  min-width: 0;
+  background: color-mix(in srgb, var(--colorNeutralBackground1) 80%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  border-bottom-color: color-mix(in srgb, currentColor 28%, transparent);
+  transition: background-color var(--motion-state) var(--motion-enter);
+  border-radius: 4px;
+}
+.setting .fui-Dropdown:hover {
+  background: var(--colorNeutralBackground2);
+}
+.setting .fui-Dropdown:has([aria-expanded=true]) {
+  background: var(--colorNeutralBackground3);
+  border-bottom-color: var(--colorNeutralStroke2);
+}
+.setting .fui-Dropdown::after,
+.setting .fui-Dropdown__button::after {
+  display: none;
+}
+.setting .fui-Dropdown__button {
+  padding: 5px 11px;
+  gap: 8px;
+}
+.setting .fui-Dropdown__expandIcon {
+  font-size: 16px;
+  color: var(--colorNeutralForeground2);
+}
+
+/* Portalled surfaces inherit the provider's theme, outside the dialog. */
+.fui-MenuPopover.fui-MenuPopover,
+.fui-Dropdown__listbox.fui-Listbox,
+.fui-Tooltip.fui-Tooltip {
+  color: var(--colorNeutralForeground1);
+  background-color: color-mix(in srgb, var(--colorNeutralBackground2) 86%, transparent);
+  background-image: linear-gradient(160deg, rgb(255 255 255 / 5%), transparent 60%);
+  backdrop-filter: blur(28px) saturate(155%);
+  border: 1px solid color-mix(in srgb, var(--colorNeutralForeground1) 12%, transparent);
+  border-radius: 8px;
+  box-shadow: inset 0 1px rgb(255 255 255 / 8%),
+    0 2px 5px rgb(0 0 0 / 9%), 0 10px 24px -4px rgb(0 0 0 / 19%);
+  padding: 4px;
+  overscroll-behavior: contain;
+}
+.fui-MenuPopover.fui-MenuPopover {
+  min-width: min(256px, 95vw);
+  overflow-y: auto;
+}
+.fui-MenuList .fui-MenuItem,
+.fui-Listbox .fui-Option {
+  position: relative;
+  min-height: 34px;
+  padding: 7px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  transition: background-color var(--motion-state) var(--motion-enter);
+  gap: 10px;
+  border-radius: 4px;
+  background: transparent;
+  font-weight: 400;
+}
+.fui-MenuItem .fui-MenuItem__secondaryContent {
+  margin-inline-start: auto;
+  padding-inline-start: 20px;
+  font-size: 12px;
+  color: inherit;
+  opacity: .76;
+}
+.fui-MenuList .fui-MenuItem:not([aria-disabled=true]):hover,
+.fui-Listbox .fui-Option:hover {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.fui-MenuList .fui-MenuItem:not([aria-disabled=true]):active,
+.fui-Listbox .fui-Option[aria-selected=true] {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.fui-Listbox .fui-Option[aria-selected=true]:hover {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.fui-MenuPopover .fui-MenuDivider {
+  margin: 4px 0;
+  border-color: var(--colorNeutralStroke2);
+}
+.fui-Dropdown__listbox[inert] {
+  pointer-events: none;
+}
+.fui-Listbox .fui-Option[aria-selected=true]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  height: 16px;
+  top: calc(50% - 8px);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--colorBrandStroke1);
+}
+.fui-MenuList .fui-MenuItem[data-fui-focus-visible]::after,
+.fui-Listbox .fui-Option[data-activedescendant-focusvisible]::after {
+  display: none;
+}
+.fui-MenuList .fui-MenuItem:is([data-fui-focus-visible],:focus-visible),
+.fui-Listbox .fui-Option[data-activedescendant-focusvisible],
+.setting .fui-Dropdown:has(button:focus-visible),
+article:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+.fui-Tooltip.fui-Tooltip {
+  max-width: min(520px, 90vw);
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  box-shadow: var(--shadow8);
+}
+@media (prefers-reduced-motion: no-preference) {
+  nav .fui-Button, .segments button, .layer, .settings-group summary {
+    transition: background-color var(--motion-state) var(--motion-enter),
+      color var(--motion-state) var(--motion-enter);
+  }
+  .settings-group summary svg:last-child {
+    transition: transform var(--motion-small) var(--motion-enter);
+  }
+  .empty {
+    animation: content-enter var(--motion-small) var(--motion-enter);
+  }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition: block-size var(--motion-small) var(--motion-exit),
+        opacity var(--motion-state) var(--motion-exit),
+        content-visibility var(--motion-small) allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      transition-timing-function: var(--motion-enter);
+    }
+  }
+}
+@keyframes content-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-rail, .panel-rail[inert], .setting .fui-Dropdown,
+  .fui-MenuList .fui-MenuItem, .fui-Listbox .fui-Option {
+    transition: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .fui-MenuPopover.fui-MenuPopover, .fui-Dropdown__listbox.fui-Listbox,
+  .fui-Tooltip.fui-Tooltip {
+    background: var(--colorNeutralBackground2);
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .fui-Listbox .fui-Option[aria-selected=true] {
+    border-inline-start: 3px solid Highlight;
+  }
+  ::-webkit-scrollbar-thumb { background-color: ButtonText; }
 }
