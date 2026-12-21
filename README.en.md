@@ -30,8 +30,8 @@ These ranges were observed during everyday use of the current build on one Windo
 
 | Scenario | Approximate memory use |
 | --- | ---: |
-| Editing in the foreground | 140–160 MB |
-| Idle in the system tray | 17–30 MB |
+| Editing in the foreground | 130–150 MB |
+| Idle in the system tray | 5 MB |
 
 With tray mode enabled, closing the editor releases WebView2 and keeps the global hotkey available. Save your result before closing. Editable projects do not persist between sessions.
 
